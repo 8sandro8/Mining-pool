@@ -3,7 +3,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-// Calcula y valida el hash de una trama. La misma clase la usan servidor y clientes.
+// Calcula y valida el hash de una trama. La misma clase la usan el servidor y los clientes.
 public final class HashCalculator {
 
     // Algoritmo del hash: el enunciado deja elegir entre MD5 y SHA, usamos MD5.
