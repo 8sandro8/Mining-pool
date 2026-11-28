@@ -17,11 +17,6 @@ public final class TramaGenerator {
         this.random = new Random();
     }
 
-    // Con semilla: la misma semilla da siempre la misma trama.
-    public TramaGenerator(long seed) {
-        this.random = new Random(seed);
-    }
-
     // Devuelve una trama de x operaciones con el formato "mv|<cantidad>|<origen>|<destino>;".
     public String generate(int x) {
         if (x < 1) {
