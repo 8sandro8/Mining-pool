@@ -9,9 +9,28 @@ public final class Protocol {
     public static final String CONNECT = "connect";
     public static final String EXIT = "exit";
 
+    // Mensajes de la ronda de minado.
+    public static final String NEW_REQUEST = "new_request";
+    public static final String ACK = "ack";
+    public static final String SOL = "sol";
+    public static final String NOSOL = "nosol";
+    public static final String END = "end";
+
     // Respuesta de conexión: "ack - <n> total clients".
     private static final String ACK_PREFIX = "ack - ";
     private static final String ACK_SUFFIX = " total clients";
+
+    // Cuántos ceros se piden: dos, como en el enunciado. La dificultad se negociará más adelante.
+    public static final int DEFAULT_ZEROS = 2;
+
+    // Números por cliente en una ronda.
+    public static final int RANGE_SIZE = 1000;
+
+    // Operaciones de la trama que genera el servidor en cada ronda.
+    public static final int TRAMA_OPERATIONS = 10;
+
+    // Tiempo entre rondas: cinco minutos, como en el enunciado.
+    public static final long ROUND_INTERVAL_MS = 300000;
 
     private Protocol() {
         // Clase de constantes: no se instancia.

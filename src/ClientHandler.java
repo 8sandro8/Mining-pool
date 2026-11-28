@@ -12,12 +12,15 @@ public final class ClientHandler implements Runnable {
     private final PrintWriter out;
     private final Object writeLock = new Object();
     private final ClientList clients;
+    private final MiningServer server;
     private final int number;
     private final Thread thread;
 
-    public ClientHandler(Socket socket, ClientList clients, int number) throws IOException {
+    public ClientHandler(Socket socket, ClientList clients, MiningServer server, int number)
+            throws IOException {
         this.socket = socket;
         this.clients = clients;
+        this.server = server;
         this.number = number;
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         this.out = new PrintWriter(socket.getOutputStream(), true);
@@ -53,6 +56,13 @@ public final class ClientHandler implements Runnable {
                     int total = clients.add(this);
                     send(Protocol.ack(total));
                     System.out.println("Cliente " + number + " conectado. Clientes: " + total);
+                } else if (Protocol.ACK.equals(line)) {
+                    // El cliente confirma que ya está buscando.
+                } else if (line.startsWith(Protocol.SOL + " ")) {
+                    parseSolution(line);
+                } else if (Protocol.NOSOL.equals(line)) {
+                    // El cliente ha agotado su rango.
+                    server.onClientFinished(this);
                 } else if (Protocol.EXIT.equals(line)) {
                     break;
                 } else {
@@ -64,10 +74,10 @@ public final class ClientHandler implements Runnable {
             // El cliente se ha ido o el servidor se está parando: no es un error.
         } finally {
             // El cliente sale de la lista una sola vez, aquí.
-            // Si no estaba, es que nunca hizo login y no hay nada que anunciar.
             if (clients.remove(this)) {
                 System.out.println("Cliente " + number + " desconectado. Clientes: " + clients.size());
             }
+            server.onClientFinished(this);
             closeSocket();
         }
     }
@@ -89,6 +99,17 @@ public final class ClientHandler implements Runnable {
             socket.close();
         } catch (IOException e) {
             // El socket ya estaba cerrado: no hay nada que hacer.
+        }
+    }
+
+    // Lee el número de una solución y se lo pasa al servidor.
+    private void parseSolution(String line) {
+        String text = line.substring(Protocol.SOL.length() + 1);
+        try {
+            server.onSolution(this, Integer.parseInt(text.trim()));
+        } catch (NumberFormatException e) {
+            // Mensaje mal formado: se rechaza y se anota (fail-closed).
+            System.out.println("Solución rechazada del cliente " + number);
         }
     }
 }
