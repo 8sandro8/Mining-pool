@@ -21,6 +21,22 @@ public final class MiningServer {
         this(Protocol.PORT);
     }
 
+    // Arranca el servidor y se queda esperando. El puerto va en args[0].
+    public static void main(String[] args) {
+        int port = Protocol.PORT;
+        if (args.length > 0) {
+            port = Integer.parseInt(args[0]);
+        }
+
+        try {
+            MiningServer server = new MiningServer(port);
+            server.start();
+            System.out.println("Servidor escuchando en el puerto " + server.getPort());
+        } catch (IOException e) {
+            System.out.println("No se ha podido abrir el puerto " + port);
+        }
+    }
+
     public MiningServer(int port) throws IOException {
         this.serverSocket = new ServerSocket(port);
         this.acceptThread = new Thread(new Runnable() {
@@ -84,7 +100,7 @@ public final class MiningServer {
         while (running.get() == 1) {
             try {
                 Socket socket = serverSocket.accept();
-                ClientHandler handler = new ClientHandler(socket, clients, running, nextNumber);
+                ClientHandler handler = new ClientHandler(socket, clients, nextNumber);
                 nextNumber++;
                 synchronized (handlersLock) {
                     handlers.add(handler);

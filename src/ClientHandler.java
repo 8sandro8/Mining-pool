@@ -3,30 +3,21 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
-import java.util.concurrent.atomic.AtomicInteger;
 
 // Atiende a un cliente: lee sus mensajes y responde. Un hilo por cliente.
 public final class ClientHandler implements Runnable {
-
-    // Estados de la conexión.
-    public static final String STATE_CONNECTED = "conectado";
-    public static final String STATE_FINISHED = "terminado";
 
     private final Socket socket;
     private final BufferedReader in;
     private final PrintWriter out;
     private final Object writeLock = new Object();
     private final ClientList clients;
-    private final AtomicInteger running;
     private final int number;
     private final Thread thread;
-    private String state = STATE_CONNECTED;
 
-    public ClientHandler(Socket socket, ClientList clients, AtomicInteger running, int number)
-            throws IOException {
+    public ClientHandler(Socket socket, ClientList clients, int number) throws IOException {
         this.socket = socket;
         this.clients = clients;
-        this.running = running;
         this.number = number;
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         this.out = new PrintWriter(socket.getOutputStream(), true);
@@ -36,11 +27,6 @@ public final class ClientHandler implements Runnable {
     // Número de cliente: el orden en que aceptó el servidor.
     public int getNumber() {
         return number;
-    }
-
-    // Estado de la conexión.
-    public String getState() {
-        return state;
     }
 
     // Arranca el hilo del cliente.
@@ -64,7 +50,9 @@ public final class ClientHandler implements Runnable {
             while ((line = in.readLine()) != null) {
                 if (Protocol.CONNECT.equals(line)) {
                     // El login mete al cliente en la lista y devuelve el total.
-                    send(Protocol.ack(clients.add(this)));
+                    int total = clients.add(this);
+                    send(Protocol.ack(total));
+                    System.out.println("Cliente " + number + " conectado. Clientes: " + total);
                 } else if (Protocol.EXIT.equals(line)) {
                     break;
                 } else {
@@ -73,15 +61,13 @@ public final class ClientHandler implements Runnable {
                 }
             }
         } catch (IOException e) {
-            if (running.get() == 1) {
-                // El cliente se ha ido a lo bruto.
-                System.out.println("El cliente " + number + " se ha desconectado");
-            }
-            // Si el servidor se está parando, la desconexión es normal.
+            // El cliente se ha ido o el servidor se está parando: no es un error.
         } finally {
             // El cliente sale de la lista una sola vez, aquí.
-            state = STATE_FINISHED;
-            clients.remove(this);
+            // Si no estaba, es que nunca hizo login y no hay nada que anunciar.
+            if (clients.remove(this)) {
+                System.out.println("Cliente " + number + " desconectado. Clientes: " + clients.size());
+            }
             closeSocket();
         }
     }

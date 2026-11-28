@@ -21,10 +21,10 @@ public final class ClientList {
         }
     }
 
-    // Quita al cliente. Si no estaba, no hace nada.
-    public void remove(ClientHandler client) {
+    // Quita al cliente y dice si estaba en la lista.
+    public boolean remove(ClientHandler client) {
         synchronized (lock) {
-            clients.remove(client);
+            return clients.remove(client);
         }
     }
 
