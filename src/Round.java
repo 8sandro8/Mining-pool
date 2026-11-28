@@ -90,15 +90,15 @@ public final class Round {
 
     // Un cliente deja de buscar: el contador baja una sola vez por cliente.
     public void clientFinished(ClientHandler client) {
-        boolean sinSolucion = false;
+        boolean noSolution = false;
         synchronized (lock) {
             if (pending.remove(client) && pending.isEmpty() && !closed) {
-                sinSolucion = true;
+                noSolution = true;
             }
         }
         // El mensaje va fuera del candado.
-        if (sinSolucion) {
-            System.out.println("Ronda sin solución: todos han agotado su rango");
+        if (noSolution) {
+            System.out.println("Ronda sin solución: ya no queda nadie buscando");
         }
     }
 
