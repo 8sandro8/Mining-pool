@@ -1,0 +1,94 @@
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.Socket;
+
+// Atiende a un cliente: lee sus mensajes y responde. Un hilo por cliente.
+public final class ClientHandler implements Runnable {
+
+    private final Socket socket;
+    private final BufferedReader in;
+    private final PrintWriter out;
+    private final Object writeLock = new Object();
+    private final ClientList clients;
+    private final int number;
+    private final Thread thread;
+
+    public ClientHandler(Socket socket, ClientList clients, int number) throws IOException {
+        this.socket = socket;
+        this.clients = clients;
+        this.number = number;
+        this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+        this.out = new PrintWriter(socket.getOutputStream(), true);
+        this.thread = new Thread(this);
+    }
+
+    // Número de cliente: el orden en que aceptó el servidor.
+    public int getNumber() {
+        return number;
+    }
+
+    // Arranca el hilo del cliente.
+    public void start() {
+        thread.start();
+    }
+
+    // Espera a que termine el hilo del cliente.
+    public void join(long millis) {
+        try {
+            thread.join(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Override
+    public void run() {
+        try {
+            String line;
+            while ((line = in.readLine()) != null) {
+                if (Protocol.CONNECT.equals(line)) {
+                    // El login mete al cliente en la lista y devuelve el total.
+                    int total = clients.add(this);
+                    send(Protocol.ack(total));
+                    System.out.println("Cliente " + number + " conectado. Clientes: " + total);
+                } else if (Protocol.EXIT.equals(line)) {
+                    break;
+                } else {
+                    // Mensaje mal formado: se ignora y se anota (fail-closed).
+                    System.out.println("Mensaje desconocido del cliente " + number + ": " + line);
+                }
+            }
+        } catch (IOException e) {
+            // El cliente se ha ido o el servidor se está parando: no es un error.
+        } finally {
+            // El cliente sale de la lista una sola vez, aquí.
+            // Si no estaba, es que nunca hizo login y no hay nada que anunciar.
+            if (clients.remove(this)) {
+                System.out.println("Cliente " + number + " desconectado. Clientes: " + clients.size());
+            }
+            closeSocket();
+        }
+    }
+
+    // Escribe una línea en el socket del cliente.
+    // El candado de escritura solo evita que dos hilos mezclen líneas en este
+    // socket: nunca se coge junto a otro candado.
+    public void send(String message) {
+        synchronized (writeLock) {
+            out.println(message);
+            out.flush();
+        }
+    }
+
+    // Cierra el socket del cliente. Lo usa el servidor al pararse, para que el hilo
+    // del cliente salga del readLine.
+    public void closeSocket() {
+        try {
+            socket.close();
+        } catch (IOException e) {
+            // El socket ya estaba cerrado: no hay nada que hacer.
+        }
+    }
+}
