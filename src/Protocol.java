@@ -20,10 +20,10 @@ public final class Protocol {
     private static final String ACK_PREFIX = "ack - ";
     private static final String ACK_SUFFIX = " total clients";
 
-    // Cuantos ceros se piden: dos, como en el enunciado (F07 lo negociara).
+    // Cuántos ceros se piden: dos, como en el enunciado. La dificultad se negociará más adelante.
     public static final int DEFAULT_ZEROS = 2;
 
-    // Numeros por cliente en una ronda.
+    // Números por cliente en una ronda.
     public static final int RANGE_SIZE = 1000;
 
     // Operaciones de la trama que genera el servidor en cada ronda.

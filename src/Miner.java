@@ -1,7 +1,7 @@
 import java.io.PrintWriter;
 import java.util.concurrent.atomic.AtomicInteger;
 
-// Busca la solucion en un rango de numeros. Un hilo por cliente.
+// Busca la solución en un rango de números. Un hilo por cliente.
 public final class Miner implements Runnable {
 
     private final int from;
@@ -36,7 +36,7 @@ public final class Miner implements Runnable {
     public void run() {
         for (int number = from; number <= to; number++) {
             if (stop.get() == 0) {
-                // El servidor aviso de que la ronda termino: no se busca mas.
+                // El servidor avisó de que la ronda terminó: no se busca más.
                 return;
             }
             if (HashCalculator.validate(number, data, zeros)) {

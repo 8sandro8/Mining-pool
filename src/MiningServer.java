@@ -51,16 +51,16 @@ public final class MiningServer {
     // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos.
     public static void main(String[] args) {
         int port = Protocol.PORT;
-        long segundos = Protocol.ROUND_INTERVAL_MS / 1000;
+        long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
         if (args.length > 0) {
             port = Integer.parseInt(args[0]);
         }
         if (args.length > 1) {
-            segundos = Long.parseLong(args[1]);
+            seconds = Long.parseLong(args[1]);
         }
 
         try {
-            MiningServer server = new MiningServer(port, segundos * 1000);
+            MiningServer server = new MiningServer(port, seconds * 1000);
             server.start();
             System.out.println("Servidor escuchando en el puerto " + server.getPort());
         } catch (IOException e) {
@@ -111,17 +111,17 @@ public final class MiningServer {
 
     // El cliente dice que ha encontrado una solución.
     public void onSolution(ClientHandler client, int number) {
-        Round actual = currentRound();
-        if (actual != null) {
-            actual.trySolve(client, number);
+        Round current = currentRound();
+        if (current != null) {
+            current.trySolve(client, number);
         }
     }
 
     // El cliente ha terminado su rango o se ha ido.
     public void onClientFinished(ClientHandler client) {
-        Round actual = currentRound();
-        if (actual != null) {
-            actual.clientFinished(client);
+        Round current = currentRound();
+        if (current != null) {
+            current.clientFinished(client);
         }
     }
 
@@ -165,15 +165,15 @@ public final class MiningServer {
 
     // Abre una ronda. Solo hay una activa: la nueva sustituye a la anterior.
     private void startRound() {
-        List<ClientHandler> conectados = clients.snapshot();
-        if (conectados.isEmpty()) {
+        List<ClientHandler> connected = clients.snapshot();
+        if (connected.isEmpty()) {
             return;
         }
-        Round nueva = new Round(generator, Protocol.DEFAULT_ZEROS);
+        Round newRound = new Round(generator, Protocol.DEFAULT_ZEROS);
         synchronized (roundLock) {
-            round = nueva;
+            round = newRound;
         }
-        nueva.start(conectados);
+        newRound.start(connected);
     }
 
     private void acceptLoop() {

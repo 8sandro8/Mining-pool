@@ -59,7 +59,7 @@ public final class ClientHandler implements Runnable {
                 } else if (Protocol.ACK.equals(line)) {
                     // El cliente confirma que ya está buscando.
                 } else if (line.startsWith(Protocol.SOL + " ")) {
-                    leerSolucion(line);
+                    parseSolution(line);
                 } else if (Protocol.NOSOL.equals(line)) {
                     // El cliente ha agotado su rango.
                     server.onClientFinished(this);
@@ -103,10 +103,10 @@ public final class ClientHandler implements Runnable {
     }
 
     // Lee el número de una solución y se lo pasa al servidor.
-    private void leerSolucion(String line) {
-        String texto = line.substring(Protocol.SOL.length() + 1);
+    private void parseSolution(String line) {
+        String text = line.substring(Protocol.SOL.length() + 1);
         try {
-            server.onSolution(this, Integer.parseInt(texto.trim()));
+            server.onSolution(this, Integer.parseInt(text.trim()));
         } catch (NumberFormatException e) {
             // Mensaje mal formado: se rechaza y se anota (fail-closed).
             System.out.println("Solución rechazada del cliente " + number);

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// Una ronda de minado: la trama, el rango de cada cliente y quien sigue buscando.
+// Una ronda de minado: la trama, el rango de cada cliente y quién sigue buscando.
 public final class Round {
 
     // Candado propio de la ronda: nunca `this`.
@@ -23,59 +23,59 @@ public final class Round {
         this.zeros = zeros;
     }
 
-    // Abre la ronda: genera la trama, reparte los rangos y manda la peticion.
+    // Abre la ronda: genera la trama, reparte los rangos y manda la petición.
     public void start(List<ClientHandler> clients) {
-        String trama = generator.generate(Protocol.TRAMA_OPERATIONS);
-        List<String> peticiones = new ArrayList<>();
+        String data = generator.generate(Protocol.TRAMA_OPERATIONS);
+        List<String> requests = new ArrayList<>();
 
         synchronized (lock) {
-            data = trama;
-            int siguiente = 0;
+            this.data = data;
+            int next = 0;
             for (ClientHandler client : clients) {
-                int fin = siguiente + Protocol.RANGE_SIZE - 1;
-                ranges.put(client, new int[]{siguiente, fin});
+                int last = next + Protocol.RANGE_SIZE - 1;
+                ranges.put(client, new int[]{next, last});
                 pending.add(client);
-                peticiones.add(Protocol.NEW_REQUEST + " " + siguiente + "-" + fin + " " + trama);
-                siguiente = fin + 1;
+                requests.add(Protocol.NEW_REQUEST + " " + next + "-" + last + " " + data);
+                next = last + 1;
             }
         }
 
         System.out.println("Ronda abierta con " + clients.size() + " clientes");
-        // Los envios van fuera del candado: nada de E/S de red con el candado cogido.
+        // Los envíos van fuera del candado: nada de E/S de red con el candado cogido.
         for (int i = 0; i < clients.size(); i++) {
-            clients.get(i).send(peticiones.get(i));
+            clients.get(i).send(requests.get(i));
         }
     }
 
-    // Una solucion del cliente: primero se rechaza si no puede ser, luego se valida.
+    // Una solución del cliente: primero se rechaza si no puede ser, luego se valida.
     public boolean trySolve(ClientHandler client, int number) {
-        int[] rango;
-        String trama;
+        int[] range;
+        String data;
         synchronized (lock) {
             if (closed) {
-                // La ronda ya se cerro con otra solucion: solo gana la primera.
+                // La ronda ya se cerró con otra solución: solo gana la primera.
                 return false;
             }
-            rango = ranges.get(client);
-            trama = data;
+            range = ranges.get(client);
+            data = this.data;
         }
 
-        if (rango == null) {
+        if (range == null) {
             // Este cliente no participa en esta ronda.
             return false;
         }
-        if (number < rango[0] || number > rango[1]) {
+        if (number < range[0] || number > range[1]) {
             System.out.println("Solución rechazada del cliente " + client.getNumber());
             return false;
         }
-        if (!HashCalculator.validate(number, trama, zeros)) {
+        if (!HashCalculator.validate(number, data, zeros)) {
             System.out.println("Solución rechazada del cliente " + client.getNumber());
             return false;
         }
 
         synchronized (lock) {
             if (closed) {
-                // Otra solucion llego antes: solo gana la primera.
+                // Otra solución llegó antes: solo gana la primera.
                 return false;
             }
             closed = true;
@@ -90,12 +90,19 @@ public final class Round {
 
     // Un cliente deja de buscar: el contador baja una sola vez por cliente.
     public void clientFinished(ClientHandler client) {
+        boolean sinSolucion = false;
         synchronized (lock) {
-            pending.remove(client);
+            if (pending.remove(client) && pending.isEmpty() && !closed) {
+                sinSolucion = true;
+            }
+        }
+        // El mensaje va fuera del candado.
+        if (sinSolucion) {
+            System.out.println("Ronda sin solución: todos han agotado su rango");
         }
     }
 
-    // Cuantos clientes siguen buscando en esta ronda.
+    // Cuántos clientes siguen buscando en esta ronda.
     public int pendingCount() {
         synchronized (lock) {
             return pending.size();
@@ -104,11 +111,11 @@ public final class Round {
 
     // Avisa a todos de que la ronda ha terminado. Se manda fuera del candado.
     private void sendEnd() {
-        List<ClientHandler> clientes;
+        List<ClientHandler> clients;
         synchronized (lock) {
-            clientes = new ArrayList<>(ranges.keySet());
+            clients = new ArrayList<>(ranges.keySet());
         }
-        for (ClientHandler client : clientes) {
+        for (ClientHandler client : clients) {
             client.send(Protocol.END);
         }
     }
