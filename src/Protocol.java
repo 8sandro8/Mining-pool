@@ -26,6 +26,9 @@ public final class Protocol {
     // Números por cliente en una ronda.
     public static final int RANGE_SIZE = 1000;
 
+    // Cuántos hilos mineros buscan en paralelo en cada ronda.
+    public static final int MINER_THREADS = 4;
+
     // Operaciones de la trama que genera el servidor en cada ronda.
     public static final int TRAMA_OPERATIONS = 10;
 

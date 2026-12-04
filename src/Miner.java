@@ -1,24 +1,26 @@
-import java.io.PrintWriter;
 import java.util.concurrent.atomic.AtomicInteger;
 
-// Busca la solución en un rango de números. Un hilo por cliente.
+// Busca la solución en su trozo del rango. Cada minero es un hilo del equipo.
 public final class Miner implements Runnable {
 
     private final int from;
     private final int to;
     private final String data;
     private final int zeros;
-    private final PrintWriter out;
+    private final SocketWriter writer;
     private final AtomicInteger stop;
+    private final AtomicInteger pending;
     private final Thread thread;
 
-    public Miner(int from, int to, String data, int zeros, PrintWriter out, AtomicInteger stop) {
+    public Miner(int from, int to, String data, int zeros, SocketWriter writer,
+                 AtomicInteger stop, AtomicInteger pending) {
         this.from = from;
         this.to = to;
         this.data = data;
         this.zeros = zeros;
-        this.out = out;
+        this.writer = writer;
         this.stop = stop;
+        this.pending = pending;
         this.thread = new Thread(this);
     }
 
@@ -32,23 +34,33 @@ public final class Miner implements Runnable {
         thread.join();
     }
 
+    // Si el hilo del minero sigue vivo.
+    public boolean isAlive() {
+        return thread.isAlive();
+    }
+
     @Override
     public void run() {
         for (int number = from; number <= to; number++) {
             if (stop.get() == 0) {
-                // El servidor avisó de que la ronda terminó: no se busca más.
+                // La ronda terminó o el grupo se paró: el minero sale sin
+                // bajar el contador, para que nadie mande un nosol.
                 return;
             }
             if (HashCalculator.validate(number, data, zeros)) {
-                out.println(Protocol.SOL + " " + number);
-                out.flush();
+                if (stop.compareAndSet(1, 0)) {
+                    // Solo el ganador de la arbitración avisa de la solución.
+                    writer.send(Protocol.SOL + " " + number);
+                }
+                // Baja el contador después de arbitrar, nunca antes.
+                pending.decrementAndGet();
                 return;
             }
         }
-        if (stop.get() == 1) {
-            // Se ha agotado el rango sin encontrar nada.
-            out.println(Protocol.NOSOL);
-            out.flush();
+        // Solo el último que agota su trozo avisa de que no hay solución, y solo
+        // si la bandera sigue a 1 (nadie encontró nada y nadie paró la ronda).
+        if (pending.decrementAndGet() == 0 && stop.get() == 1) {
+            writer.send(Protocol.NOSOL);
         }
     }
 }
