@@ -27,11 +27,11 @@ public final class Round {
     // cada cero extra divide entre 16: con 3 o más ceros el rango tiene que crecer
     // por 16 para que la ronda se siga resolviendo con la misma probabilidad.
     static int rangeSize(int zeros) {
-        int rango = Protocol.BASE_RANGE_SIZE;
+        int size = Protocol.BASE_RANGE_SIZE;
         for (int i = 2; i < zeros; i++) {
-            rango = rango * 16;
+            size = size * 16;
         }
-        return rango;
+        return size;
     }
 
     // Abre la ronda: genera la trama, reparte los rangos y manda la petición.
