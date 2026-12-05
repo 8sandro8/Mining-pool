@@ -25,14 +25,54 @@ public final class TramaGenerator {
 
         StringBuilder data = new StringBuilder();
         for (int i = 0; i < x; i++) {
-            String source = WALLETS.get(random.nextInt(WALLETS.size()));
-            String target;
-            do {
-                target = WALLETS.get(random.nextInt(WALLETS.size()));
-            } while (target.equals(source));
-            int amount = random.nextInt(MAX_AMOUNT) + 1;
-            data.append("mv|").append(amount).append('|').append(source).append('|').append(target).append(';');
+            data.append(generateOperation());
         }
         return data.toString();
+    }
+
+    // Devuelve una operación suelta con el formato "mv|<cantidad>|<origen>|<destino>;".
+    public String generateOperation() {
+        String source = WALLETS.get(random.nextInt(WALLETS.size()));
+        String target;
+        do {
+            target = WALLETS.get(random.nextInt(WALLETS.size()));
+        } while (target.equals(source));
+        int amount = random.nextInt(MAX_AMOUNT) + 1;
+        return "mv|" + amount + "|" + source + "|" + target + ";";
+    }
+
+    // Dice si una operación tiene el formato exacto que genera esta clase.
+    public static boolean isValidOperation(String op) {
+        if (op == null || !op.startsWith("mv|") || !op.endsWith(";")) {
+            return false;
+        }
+        if (op.indexOf(' ') >= 0) {
+            return false;
+        }
+        String[] parts = op.split("\\|", -1);
+        if (parts.length != 4) {
+            return false;
+        }
+        int amount;
+        try {
+            amount = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            // El importe no es un número: la operación no vale.
+            return false;
+        }
+        if (amount < 1 || amount > MAX_AMOUNT) {
+            return false;
+        }
+        // El importe tiene que estar escrito como lo escribe el generador:
+        // así se rechazan "+10", "010" y las cifras que no son ASCII.
+        if (!Integer.toString(amount).equals(parts[1])) {
+            return false;
+        }
+        // El destino se compara sin el punto y coma final.
+        String target = parts[3].substring(0, parts[3].length() - 1);
+        if (!WALLETS.contains(parts[2]) || !WALLETS.contains(target)) {
+            return false;
+        }
+        return !parts[2].equals(target);
     }
 }
