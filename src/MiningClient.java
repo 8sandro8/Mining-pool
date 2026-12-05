@@ -39,8 +39,8 @@ public final class MiningClient {
 
                 if (line.startsWith(Protocol.NEW_REQUEST + " ")) {
                     Request request = parseRequest(line);
-                    if (request == null) {
-                        // Petición que no se entiende: se ignora.
+                    if (request == null || request.from > request.to) {
+                        // Petición que no se entiende o rango invertido: se ignora.
                         continue;
                     }
                     // Parar el equipo anterior y esperar a todos antes del ack.
