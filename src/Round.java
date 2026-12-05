@@ -40,7 +40,8 @@ public final class Round {
             }
         }
 
-        System.out.println("Ronda abierta con " + clients.size() + " clientes");
+        int count = clients.size();
+        System.out.println("Ronda abierta con " + count + (count == 1 ? " cliente" : " clientes"));
         // Los envíos van fuera del candado: nada de E/S de red con el candado cogido.
         for (int i = 0; i < clients.size(); i++) {
             clients.get(i).send(requests.get(i));

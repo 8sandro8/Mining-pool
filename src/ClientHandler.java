@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.util.concurrent.atomic.AtomicInteger;
 
 // Atiende a un cliente: lee sus mensajes y responde. Un hilo por cliente.
 public final class ClientHandler implements Runnable {
@@ -15,6 +16,7 @@ public final class ClientHandler implements Runnable {
     private final MiningServer server;
     private final int number;
     private final Thread thread;
+    private final AtomicInteger ready = new AtomicInteger(0);
 
     public ClientHandler(Socket socket, ClientList clients, MiningServer server, int number)
             throws IOException {
@@ -55,6 +57,10 @@ public final class ClientHandler implements Runnable {
                     // El login mete al cliente en la lista y devuelve el total.
                     int total = clients.add(this);
                     send(Protocol.ack(total));
+                    // Ahora se le dice cuántos ceros hay que buscar. A partir de
+                    // aquí el cliente ya puede recibir una petición de minado.
+                    send(Protocol.DIFFICULTY + " " + server.getDifficulty());
+                    ready.set(1);
                     System.out.println("Cliente " + number + " conectado. Clientes: " + total);
                 } else if (Protocol.ACK.equals(line)) {
                     // El cliente confirma que ya está buscando.
@@ -90,6 +96,11 @@ public final class ClientHandler implements Runnable {
             out.println(message);
             out.flush();
         }
+    }
+
+    // Si el cliente ya recibió la dificultad, puede participar en las rondas.
+    public boolean isReady() {
+        return ready.get() == 1;
     }
 
     // Cierra el socket del cliente. Lo usa el servidor al pararse, para que el hilo
