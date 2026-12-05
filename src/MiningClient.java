@@ -25,6 +25,9 @@ public final class MiningClient {
 
             writer.send(Protocol.CONNECT);
 
+            // Ceros que hay que buscar: los que diga el servidor, o 2 si no dice ninguno.
+            int zeros = Protocol.DEFAULT_ZEROS;
+
             MinerGroup group = null;
 
             // Todas las líneas del servidor se atienden aquí. Si la ronda se abre
@@ -50,13 +53,21 @@ public final class MiningClient {
                     }
                     writer.send(Protocol.ACK);
                     group = new MinerGroup(request.from, request.to, request.data,
-                            Protocol.DEFAULT_ZEROS, writer, Protocol.MINER_THREADS);
+                            zeros, writer, Protocol.MINER_THREADS);
                     group.start();
                 } else if (Protocol.END.equals(line)) {
                     // La ronda ha terminado: el equipo para, el cliente sigue leyendo.
                     if (group != null) {
                         group.stop();
                         group.joinAll();
+                    }
+                } else if (line.startsWith(Protocol.DIFFICULTY)) {
+                    // La dificultad solo se usa si el mensaje vale; si no, se ignora
+                    // en silencio y el cliente sigue con la que tenía.
+                    int nuevos = leerZeros(line);
+                    if (nuevos > 0) {
+                        zeros = nuevos;
+                        System.out.println("Dificultad del servidor: " + zeros + " ceros");
                     }
                 } else {
                     System.out.println("El servidor responde: " + line);
@@ -74,6 +85,23 @@ public final class MiningClient {
             System.out.println("No se ha podido conectar con " + host + ":" + port);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    // Lee los ceros de un mensaje "difficulty <ceros>". Si el mensaje no vale, -1.
+    private static int leerZeros(String line) {
+        String[] parts = line.split(" ");
+        if (parts.length != 2) {
+            return -1;
+        }
+        try {
+            int zeros = Integer.parseInt(parts[1]);
+            if (zeros < Protocol.MIN_ZEROS || zeros > Protocol.MAX_ZEROS) {
+                return -1;
+            }
+            return zeros;
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 

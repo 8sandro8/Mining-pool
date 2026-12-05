@@ -17,6 +17,7 @@ public final class MiningServer {
     private final List<ClientHandler> handlers = new ArrayList<>();
     private final Object roundLock = new Object();
     private final long roundIntervalMs;
+    private final int difficulty;
     private final Thread acceptThread;
     private final Thread roundThread;
     private Round round;
@@ -31,8 +32,13 @@ public final class MiningServer {
     }
 
     public MiningServer(int port, long roundIntervalMs) throws IOException {
+        this(port, roundIntervalMs, Protocol.DEFAULT_ZEROS);
+    }
+
+    public MiningServer(int port, long roundIntervalMs, int zeros) throws IOException {
         this.serverSocket = new ServerSocket(port);
         this.roundIntervalMs = roundIntervalMs;
+        this.difficulty = zeros;
         this.acceptThread = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -48,21 +54,38 @@ public final class MiningServer {
     }
 
     // Arranca el servidor y se queda esperando.
-    // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos.
+    // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos,
+    // args[2] = ceros que hay que buscar (de 1 a 8, por defecto 2).
     public static void main(String[] args) {
         int port = Protocol.PORT;
         long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
+        int zeros = Protocol.DEFAULT_ZEROS;
         if (args.length > 0) {
             port = Integer.parseInt(args[0]);
         }
         if (args.length > 1) {
             seconds = Long.parseLong(args[1]);
         }
+        if (args.length > 2) {
+            int pedido = -1;
+            try {
+                pedido = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                pedido = -1;
+            }
+            if (pedido < Protocol.MIN_ZEROS || pedido > Protocol.MAX_ZEROS) {
+                System.out.println("La dificultad tiene que ser un número de "
+                        + Protocol.MIN_ZEROS + " a " + Protocol.MAX_ZEROS);
+                return;
+            }
+            zeros = pedido;
+        }
 
         try {
-            MiningServer server = new MiningServer(port, seconds * 1000);
+            MiningServer server = new MiningServer(port, seconds * 1000, zeros);
             server.start();
-            System.out.println("Servidor escuchando en el puerto " + server.getPort());
+            System.out.println("Servidor escuchando en el puerto " + server.getPort()
+                    + " (dificultad: " + zeros + " ceros)");
         } catch (IOException e) {
             System.out.println("No se ha podido abrir el puerto " + port);
         }
@@ -76,6 +99,11 @@ public final class MiningServer {
     // Cuántos clientes han hecho login.
     public int getClientCount() {
         return clients.size();
+    }
+
+    // Cuántos ceros hay que buscar en cada ronda.
+    public int getDifficulty() {
+        return difficulty;
     }
 
     // Arranca el hilo que acepta conexiones y el que abre las rondas.
@@ -165,15 +193,28 @@ public final class MiningServer {
 
     // Abre una ronda. Solo hay una activa: la nueva sustituye a la anterior.
     private void startRound() {
-        List<ClientHandler> connected = clients.snapshot();
-        if (connected.isEmpty()) {
+        // Solo participan los clientes que ya han recibido la dificultad.
+        List<ClientHandler> ready = readyClients(clients.snapshot());
+        if (ready.isEmpty()) {
             return;
         }
-        Round newRound = new Round(generator, Protocol.DEFAULT_ZEROS);
+        Round newRound = new Round(generator, difficulty);
         synchronized (roundLock) {
             round = newRound;
         }
-        newRound.start(connected);
+        newRound.start(ready);
+    }
+
+    // Los clientes que ya han recibido la dificultad. Los demás no cuentan para
+    // la ronda ni se enteran de ella.
+    static List<ClientHandler> readyClients(List<ClientHandler> clients) {
+        List<ClientHandler> ready = new ArrayList<>();
+        for (ClientHandler client : clients) {
+            if (client.isReady()) {
+                ready.add(client);
+            }
+        }
+        return ready;
     }
 
     private void acceptLoop() {
