@@ -23,15 +23,19 @@ public final class Protocol {
     // Cuántos ceros se piden: dos, como en el enunciado.
     public static final int DEFAULT_ZEROS = 2;
 
-    // Límites de la dificultad que acepta el protocolo.
+    // Límites de la dificultad que acepta el protocolo. Ojo: no subir MAX_ZEROS
+    // sin revisar Round.rangeSize: el tamaño de un rango solo desborda el int a
+    // partir de 8 ceros, pero el reparto de toda la ronda ya no cabe a partir de
+    // 525 clientes con 5 ceros.
     public static final int MIN_ZEROS = 1;
-    public static final int MAX_ZEROS = 8;
+    public static final int MAX_ZEROS = 5;
 
     // Mensaje de la dificultad: "difficulty <ceros>".
     public static final String DIFFICULTY = "difficulty";
 
-    // Números por cliente en una ronda.
-    public static final int RANGE_SIZE = 1000;
+    // Números por cliente con 1 o 2 ceros. Con 3 o más ceros el rango crece
+    // (ver Round.rangeSize).
+    public static final int BASE_RANGE_SIZE = 1000;
 
     // Cuántos hilos mineros buscan en paralelo en cada ronda.
     public static final int MINER_THREADS = 4;
