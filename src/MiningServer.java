@@ -67,18 +67,18 @@ public final class MiningServer {
             seconds = Long.parseLong(args[1]);
         }
         if (args.length > 2) {
-            int pedido = -1;
+            int requested = -1;
             try {
-                pedido = Integer.parseInt(args[2]);
+                requested = Integer.parseInt(args[2]);
             } catch (NumberFormatException e) {
-                pedido = -1;
+                // No es un número: requested se queda en -1.
             }
-            if (pedido < Protocol.MIN_ZEROS || pedido > Protocol.MAX_ZEROS) {
+            if (requested < Protocol.MIN_ZEROS || requested > Protocol.MAX_ZEROS) {
                 System.out.println("La dificultad tiene que ser un número de "
                         + Protocol.MIN_ZEROS + " a " + Protocol.MAX_ZEROS);
                 return;
             }
-            zeros = pedido;
+            zeros = requested;
         }
 
         try {

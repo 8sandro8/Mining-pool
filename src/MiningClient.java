@@ -64,9 +64,9 @@ public final class MiningClient {
                 } else if (line.startsWith(Protocol.DIFFICULTY)) {
                     // La dificultad solo se usa si el mensaje vale; si no, se ignora
                     // en silencio y el cliente sigue con la que tenía.
-                    int nuevos = leerZeros(line);
-                    if (nuevos > 0) {
-                        zeros = nuevos;
+                    int newZeros = readZeros(line);
+                    if (newZeros > 0) {
+                        zeros = newZeros;
                         System.out.println("Dificultad del servidor: " + zeros + " ceros");
                     }
                 } else {
@@ -89,7 +89,7 @@ public final class MiningClient {
     }
 
     // Lee los ceros de un mensaje "difficulty <ceros>". Si el mensaje no vale, -1.
-    private static int leerZeros(String line) {
+    private static int readZeros(String line) {
         String[] parts = line.split(" ");
         if (parts.length != 2) {
             return -1;
