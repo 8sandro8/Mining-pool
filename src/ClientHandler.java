@@ -17,6 +17,7 @@ public final class ClientHandler implements Runnable {
     private final int number;
     private final Thread thread;
     private final AtomicInteger ready = new AtomicInteger(0);
+    private boolean loggedIn;
 
     public ClientHandler(Socket socket, ClientList clients, MiningServer server, int number)
             throws IOException {
@@ -61,6 +62,7 @@ public final class ClientHandler implements Runnable {
                     // aquí el cliente ya puede recibir una petición de minado.
                     send(Protocol.DIFFICULTY + " " + server.getDifficulty());
                     ready.set(1);
+                    loggedIn = true;
                     System.out.println("Cliente " + number + " conectado. Clientes: " + total);
                 } else if (Protocol.ACK.equals(line)) {
                     // El cliente confirma que ya está buscando.
@@ -69,6 +71,12 @@ public final class ClientHandler implements Runnable {
                 } else if (Protocol.NOSOL.equals(line)) {
                     // El cliente ha agotado su rango.
                     server.onClientFinished(this);
+                } else if (line.startsWith(Protocol.OPERATION)) {
+                    // Una operación del cliente. Antes del login o si no vale,
+                    // se ignora en silencio y no cuenta.
+                    if (loggedIn && line.startsWith(Protocol.OPERATION + " ")) {
+                        server.onOperation(line.substring(Protocol.OPERATION.length() + 1));
+                    }
                 } else if (Protocol.EXIT.equals(line)) {
                     break;
                 } else {
