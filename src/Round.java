@@ -23,6 +23,17 @@ public final class Round {
         this.zeros = zeros;
     }
 
+    // Números que busca cada cliente en la ronda. El hash es hexadecimal, así que
+    // cada cero extra divide entre 16: con 3 o más ceros el rango tiene que crecer
+    // por 16 para que la ronda se siga resolviendo con la misma probabilidad.
+    static int rangeSize(int zeros) {
+        int rango = Protocol.BASE_RANGE_SIZE;
+        for (int i = 2; i < zeros; i++) {
+            rango = rango * 16;
+        }
+        return rango;
+    }
+
     // Abre la ronda: genera la trama, reparte los rangos y manda la petición.
     public void start(List<ClientHandler> clients) {
         String data = generator.generate(Protocol.TRAMA_OPERATIONS);
@@ -32,7 +43,7 @@ public final class Round {
             this.data = data;
             int next = 0;
             for (ClientHandler client : clients) {
-                int last = next + Protocol.RANGE_SIZE - 1;
+                int last = next + rangeSize(zeros) - 1;
                 ranges.put(client, new int[]{next, last});
                 pending.add(client);
                 requests.add(Protocol.NEW_REQUEST + " " + next + "-" + last + " " + data);
