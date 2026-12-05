@@ -1,11 +1,10 @@
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.PrintWriter;
 import java.net.Socket;
-import java.util.concurrent.atomic.AtomicInteger;
 
 // Cliente del pool: se conecta, hace login y mina las rondas que le manden.
+// El hilo principal lee los mensajes del servidor y el equipo de mineros busca.
 public final class MiningClient {
 
     public static void main(String[] args) {
@@ -22,13 +21,11 @@ public final class MiningClient {
         try {
             Socket socket = new Socket(host, port);
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+            SocketWriter writer = new SocketWriter(socket.getOutputStream());
 
-            out.println(Protocol.CONNECT);
+            writer.send(Protocol.CONNECT);
 
-            // 1 = seguir buscando, 0 = parar.
-            AtomicInteger stop = new AtomicInteger(1);
-            Miner miner = null;
+            MinerGroup group = null;
 
             // Todas las líneas del servidor se atienden aquí. Si la ronda se abre
             // justo después del login, el new_request puede llegar antes que el
@@ -42,33 +39,36 @@ public final class MiningClient {
 
                 if (line.startsWith(Protocol.NEW_REQUEST + " ")) {
                     Request request = parseRequest(line);
-                    if (request == null) {
-                        // Petición que no se entiende: se ignora.
+                    if (request == null || request.from > request.to) {
+                        // Petición que no se entiende o rango invertido: se ignora.
                         continue;
                     }
-                    // Parar el minero anterior antes de empezar el nuevo.
-                    if (miner != null) {
-                        stop.set(0);
-                        miner.join();
+                    // Parar el equipo anterior y esperar a todos antes del ack.
+                    if (group != null) {
+                        group.stop();
+                        group.joinAll();
                     }
-                    out.println(Protocol.ACK);
-                    out.flush();
-                    stop.set(1);
-                    miner = new Miner(request.from, request.to, request.data,
-                            Protocol.DEFAULT_ZEROS, out, stop);
-                    miner.start();
+                    writer.send(Protocol.ACK);
+                    group = new MinerGroup(request.from, request.to, request.data,
+                            Protocol.DEFAULT_ZEROS, writer, Protocol.MINER_THREADS);
+                    group.start();
                 } else if (Protocol.END.equals(line)) {
-                    // La ronda ha terminado: el minero para, el cliente sigue leyendo.
-                    stop.set(0);
-                    if (miner != null) {
-                        miner.join();
+                    // La ronda ha terminado: el equipo para, el cliente sigue leyendo.
+                    if (group != null) {
+                        group.stop();
+                        group.joinAll();
                     }
                 } else {
                     System.out.println("El servidor responde: " + line);
                 }
             }
 
-            stop.set(0);
+            // El socket se ha cerrado: el equipo para antes de cerrar el socket,
+            // para que ningún hilo escriba en un socket cerrado.
+            if (group != null) {
+                group.stop();
+                group.joinAll();
+            }
             socket.close();
         } catch (IOException e) {
             System.out.println("No se ha podido conectar con " + host + ":" + port);
