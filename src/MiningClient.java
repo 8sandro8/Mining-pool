@@ -57,19 +57,26 @@ public final class MiningClient {
             reader = Thread.currentThread();
         }
         MinerGroup group = null;
+        boolean connected = false;
+        // Motivo de la desconexión: lo rellenan el bucle y los catch.
+        String reason = null;
 
         try {
             Socket newSocket = new Socket(host, port);
+            boolean closeBeforeStart;
             synchronized (socketLock) {
-                if (stopped) {
-                    closeQuietly(newSocket);
-                    if (events != null) {
-                        events.disconnected("Conexión cerrada");
-                    }
-                    return;
+                closeBeforeStart = stopped;
+                if (!closeBeforeStart) {
+                    socket = newSocket;
                 }
-                socket = newSocket;
             }
+            if (closeBeforeStart) {
+                // La ventana ha pedido cerrar mientras se conectaba.
+                closeQuietly(newSocket);
+                reason = "Conexión cerrada";
+                return;
+            }
+            connected = true;
 
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             SocketWriter writer = new SocketWriter(socket.getOutputStream());
@@ -102,6 +109,8 @@ public final class MiningClient {
                 String line = in.readLine();
                 if (line == null) {
                     // El servidor ha cerrado la conexión: el cliente termina.
+                    reason = isStopped() ? "Conexión cerrada"
+                            : "El servidor ha cerrado la conexión";
                     break;
                 }
                 if (events != null) {
@@ -163,28 +172,24 @@ public final class MiningClient {
                     System.out.println("El servidor responde: " + line);
                 }
             }
-
-            closeSocket();
-            if (events != null) {
-                events.disconnected(isStopped() ? "Conexión cerrada"
-                        : "El servidor ha cerrado la conexión");
-            }
         } catch (IOException e) {
-            boolean wasStopped = isStopped();
-            if (wasStopped) {
-                if (events != null) {
-                    events.disconnected("Conexión cerrada");
-                }
+            if (isStopped()) {
+                reason = "Conexión cerrada";
             } else {
                 System.out.println("No se ha podido conectar con " + host + ":" + port);
-                if (events != null) {
-                    events.disconnected("No se ha podido conectar con " + host + ":" + port);
+                if (connected) {
+                    reason = "Se ha perdido la conexión con el servidor";
+                } else {
+                    reason = "No se ha podido conectar con " + host + ":" + port;
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            reason = "Conexión cerrada";
         } finally {
-            // El grupo se para también si la conexión se corta a mitad de ronda.
+            // Primero se para y se espera al grupo, para que ningún hilo escriba
+            // en un socket ya cerrado. Después se cierra el socket y se avisa de
+            // la desconexión una sola vez, como último evento.
             if (group != null) {
                 group.stop();
                 try {
@@ -194,6 +199,9 @@ public final class MiningClient {
                 }
             }
             closeSocket();
+            if (events != null && reason != null) {
+                events.disconnected(reason);
+            }
         }
     }
 
