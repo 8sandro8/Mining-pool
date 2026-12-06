@@ -230,12 +230,12 @@ public final class MiningServer {
 
     // Duerme hasta la fecha indicada. Si le interrumpen, vuelve enseguida.
     private void sleepUntil(long deadline) {
-        long restante = deadline - System.currentTimeMillis();
-        if (restante <= 0) {
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) {
             return;
         }
         try {
-            Thread.sleep(restante);
+            Thread.sleep(remaining);
         } catch (InterruptedException e) {
             if (running.get() == 0) {
                 // El servidor se está parando: es una salida normal.

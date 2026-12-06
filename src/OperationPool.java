@@ -20,14 +20,14 @@ public final class OperationPool {
             if (pending.size() < Protocol.OPERATIONS_PER_BATCH) {
                 return null;
             }
-            StringBuilder tanda = new StringBuilder();
+            StringBuilder batch = new StringBuilder();
             for (int i = 0; i < pending.size(); i++) {
-                tanda.append(pending.get(i));
+                batch.append(pending.get(i));
             }
             pending.clear();
-            String completa = tanda.toString();
-            batches.add(completa);
-            return completa;
+            String fullBatch = batch.toString();
+            batches.add(fullBatch);
+            return fullBatch;
         }
     }
 
