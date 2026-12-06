@@ -10,12 +10,26 @@ public final class MiningClient {
     public static void main(String[] args) {
         String host = "localhost";
         int port = Protocol.PORT;
+        int operationCount = 0;
 
         if (args.length > 0) {
             host = args[0];
         }
         if (args.length > 1) {
             port = Integer.parseInt(args[1]);
+        }
+        if (args.length > 2) {
+            int requested = -1;
+            try {
+                requested = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                // No es un número: requested se queda en -1.
+            }
+            if (requested < 0) {
+                System.out.println("El número de operaciones tiene que ser un número de 0 o más");
+                return;
+            }
+            operationCount = requested;
         }
 
         try {
@@ -24,6 +38,15 @@ public final class MiningClient {
             SocketWriter writer = new SocketWriter(socket.getOutputStream());
 
             writer.send(Protocol.CONNECT);
+
+            // Operaciones que aporta el cliente (por defecto, ninguna). Se mandan
+            // con el mismo generador y el mismo escritor que el resto.
+            TramaGenerator generator = new TramaGenerator();
+            for (int i = 0; i < operationCount; i++) {
+                String operation = generator.generateOperation();
+                writer.send(Protocol.OPERATION + " " + operation);
+                System.out.println("Operación enviada: " + operation);
+            }
 
             // Ceros que hay que buscar: los que diga el servidor, o 2 si no dice ninguno.
             int zeros = Protocol.DEFAULT_ZEROS;

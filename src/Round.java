@@ -13,13 +13,14 @@ public final class Round {
 
     private final Map<ClientHandler, int[]> ranges = new HashMap<>();
     private final Set<ClientHandler> pending = new HashSet<>();
-    private final TramaGenerator generator;
+    private final String data;
     private final int zeros;
-    private String data;
     private boolean closed;
 
-    public Round(TramaGenerator generator, int zeros) {
-        this.generator = generator;
+    // La trama de la ronda ya viene hecha: la del temporizador (10 operaciones
+    // aleatorias) o la de una tanda de los clientes (3 operaciones).
+    public Round(String data, int zeros) {
+        this.data = data;
         this.zeros = zeros;
     }
 
@@ -34,13 +35,11 @@ public final class Round {
         return size;
     }
 
-    // Abre la ronda: genera la trama, reparte los rangos y manda la petición.
+    // Abre la ronda: reparte los rangos y manda la petición.
     public void start(List<ClientHandler> clients) {
-        String data = generator.generate(Protocol.TRAMA_OPERATIONS);
         List<String> requests = new ArrayList<>();
 
         synchronized (lock) {
-            this.data = data;
             int next = 0;
             for (ClientHandler client : clients) {
                 int last = next + rangeSize(zeros) - 1;

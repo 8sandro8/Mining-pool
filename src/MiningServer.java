@@ -12,6 +12,7 @@ public final class MiningServer {
     private final ServerSocket serverSocket;
     private final ClientList clients = new ClientList();
     private final TramaGenerator generator = new TramaGenerator();
+    private final OperationPool pool = new OperationPool();
     private final AtomicInteger running = new AtomicInteger(1);
     private final Object handlersLock = new Object();
     private final List<ClientHandler> handlers = new ArrayList<>();
@@ -55,7 +56,7 @@ public final class MiningServer {
 
     // Arranca el servidor y se queda esperando.
     // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos,
-    // args[2] = ceros que hay que buscar (de 1 a 8, por defecto 2).
+    // args[2] = ceros que hay que buscar (de Protocol.MIN_ZEROS a Protocol.MAX_ZEROS, por defecto 2).
     public static void main(String[] args) {
         int port = Protocol.PORT;
         long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
@@ -106,10 +107,11 @@ public final class MiningServer {
         return difficulty;
     }
 
-    // Arranca el hilo que acepta conexiones y el que abre las rondas.
+    // Arranca el hilo que abre las rondas y el que acepta conexiones. Primero el
+    // de las rondas: cuando llegue el primer cliente ya está en marcha.
     public void start() {
-        acceptThread.start();
         roundThread.start();
+        acceptThread.start();
     }
 
     // Para el servidor y cierra los sockets de los clientes.
@@ -153,6 +155,22 @@ public final class MiningServer {
         }
     }
 
+    // El cliente manda una operación. Si completa una tanda, avisa al hilo de
+    // las rondas para que abra la ronda. El aviso solo despierta al hilo: la
+    // tanda se guarda en el depósito.
+    public void onOperation(String op) {
+        String batch = pool.add(op);
+        if (batch != null && roundThread.isAlive()) {
+            roundThread.interrupt();
+        }
+    }
+
+    // Cuántas operaciones sueltas están esperando en el depósito. Visible solo
+    // dentro del paquete: lo usan las comprobaciones.
+    int pendingOperations() {
+        return pool.pendingCount();
+    }
+
     private static void join(Thread thread, long millis) {
         try {
             thread.join(millis);
@@ -174,35 +192,73 @@ public final class MiningServer {
         }
     }
 
-    // Espera el intervalo y abre una ronda con los clientes que han hecho login.
+    // Abre las rondas: las del temporizador y las que abren las tandas de los
+    // clientes. Solo hay una activa: la nueva sustituye a la anterior.
     private void roundLoop() {
+        long nextRoundAt = System.currentTimeMillis() + roundIntervalMs;
         while (running.get() == 1) {
-            try {
-                Thread.sleep(roundIntervalMs);
-            } catch (InterruptedException e) {
-                // El servidor se está parando: es una salida normal.
-                Thread.currentThread().interrupt();
-                return;
+            // ¿Hay una tanda completa y clientes listos? Se abre una ronda con
+            // esa trama. La tanda solo se saca si la ronda se puede abrir.
+            if (pool.hasBatch()) {
+                List<ClientHandler> ready = readyNow();
+                if (!ready.isEmpty()) {
+                    String batch = pool.takeBatch();
+                    startRound(batch, ready);
+                    if (pool.hasBatch()) {
+                        // Hay más tandas: se sigue sin dormir.
+                        continue;
+                    }
+                }
+                // Hay tanda pero no hay clientes listos: espera en la cola.
             }
+
+            // Duerme hasta la próxima ronda del temporizador.
+            sleepUntil(nextRoundAt);
             if (running.get() == 0) {
                 return;
             }
-            startRound();
+            if (System.currentTimeMillis() >= nextRoundAt) {
+                List<ClientHandler> ready = readyNow();
+                if (!ready.isEmpty()) {
+                    startRound(generator.generate(Protocol.TRAMA_OPERATIONS), ready);
+                }
+                // El temporizador sigue a lo suyo: no lo reinicia ninguna ronda.
+                nextRoundAt = System.currentTimeMillis() + roundIntervalMs;
+            }
         }
     }
 
-    // Abre una ronda. Solo hay una activa: la nueva sustituye a la anterior.
-    private void startRound() {
-        // Solo participan los clientes que ya han recibido la dificultad.
-        List<ClientHandler> ready = readyClients(clients.snapshot());
-        if (ready.isEmpty()) {
+    // Duerme hasta la fecha indicada. Si le interrumpen, vuelve enseguida.
+    private void sleepUntil(long deadline) {
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) {
             return;
         }
-        Round newRound = new Round(generator, difficulty);
+        try {
+            Thread.sleep(remaining);
+        } catch (InterruptedException e) {
+            if (running.get() == 0) {
+                // El servidor se está parando: es una salida normal.
+                return;
+            }
+            // Es un aviso de que hay una tanda: se sigue. No se vuelve a
+            // interrumpir, o el hilo entraría en un bucle de InterruptedException.
+        }
+    }
+
+    // Abre una ronda con la trama dada. Solo hay una activa: la nueva sustituye
+    // a la anterior.
+    private void startRound(String data, List<ClientHandler> ready) {
+        Round newRound = new Round(data, difficulty);
         synchronized (roundLock) {
             round = newRound;
         }
         newRound.start(ready);
+    }
+
+    // Los clientes que ya han recibido la dificultad: los que pueden minar.
+    private List<ClientHandler> readyNow() {
+        return readyClients(clients.snapshot());
     }
 
     // Los clientes que ya han recibido la dificultad. Los demás no cuentan para

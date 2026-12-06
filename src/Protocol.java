@@ -16,6 +16,12 @@ public final class Protocol {
     public static final String NOSOL = "nosol";
     public static final String END = "end";
 
+    // Mensaje con el que el cliente manda una operación.
+    public static final String OPERATION = "operation";
+
+    // Cuántas operaciones forman una tanda para abrir una ronda.
+    public static final int OPERATIONS_PER_BATCH = 3;
+
     // Respuesta de conexión: "ack - <n> total clients".
     private static final String ACK_PREFIX = "ack - ";
     private static final String ACK_SUFFIX = " total clients";
