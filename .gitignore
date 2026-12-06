@@ -1,10 +1,12 @@
-# Gitignore — AA1 «Mining pool» (PSP)
+# Gitignore del proyecto Mining pool (PSP)
+# Ficheros que no se entregan o que genera la compilación.
 
-# ─── Build ────────────────────────────────────────────────────────────────
+# Compilación
 out/
 target/
 *.class
 
+# Ficheros de trabajo
 
-# ─── Syncthing (ficheros temporales de sincronización) ─────────────────────
+# Syncthing
 .syncthing.*

@@ -12,7 +12,7 @@
     <properties>
         <!-- Hay tildes en los mensajes y en los textos de la ventana. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- La misma version que el SDK de JavaFX que ya usaba el proyecto. -->
+        <!-- Versión de JavaFX. -->
         <javafx.version>25.0.5.1</javafx.version>
     </properties>
 
