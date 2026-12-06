@@ -8,21 +8,47 @@ public final class MinerGroup {
     private final List<Miner> miners = new ArrayList<>();
     private final AtomicInteger stop = new AtomicInteger(1);
     private final AtomicInteger pending;
+    private final AtomicInteger checked;
+    private final AtomicInteger lastNumber;
+    private final int total;
+    private final ClientEvents events;
+    private Thread sampler;
 
-    public MinerGroup(int from, int to, String data, int zeros, SocketWriter writer, int threads) {
+    public MinerGroup(int from, int to, String data, int zeros, SocketWriter writer,
+                      int threads, ClientEvents events) {
+        this.events = events;
+        this.total = to - from + 1;
+        this.checked = new AtomicInteger(0);
+        this.lastNumber = new AtomicInteger(from);
+
         int[][] ranges = split(from, to, threads);
         // El contador de pendientes lleva el número real de sub-rangos: si el rango
         // es más pequeño que N hay menos hilos, y el último tiene que verlo a 0.
         pending = new AtomicInteger(ranges.length);
         for (int[] range : ranges) {
-            miners.add(new Miner(range[0], range[1], data, zeros, writer, stop, pending));
+            miners.add(new Miner(range[0], range[1], data, zeros, writer, stop, pending,
+                    events, checked, lastNumber));
         }
     }
 
-    // Arranca los N hilos.
+    // Constructor sin observador, para las pruebas que no necesitan avisos.
+    public MinerGroup(int from, int to, String data, int zeros, SocketWriter writer, int threads) {
+        this(from, to, data, zeros, writer, threads, null);
+    }
+
+    // Arranca los N hilos y, si hay observador, el hilo que muestrea el avance.
     public void start() {
         for (Miner miner : miners) {
             miner.start();
+        }
+        if (events != null) {
+            sampler = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    sampleProgress();
+                }
+            });
+            sampler.start();
         }
     }
 
@@ -31,10 +57,16 @@ public final class MinerGroup {
         stop.set(0);
     }
 
-    // Espera a que terminen todos los hilos del grupo.
+    // Espera a que terminen todos los hilos del grupo y el muestreador.
     public void joinAll() throws InterruptedException {
+        if (sampler != null) {
+            sampler.interrupt();
+        }
         for (Miner miner : miners) {
             miner.join();
+        }
+        if (sampler != null) {
+            sampler.join();
         }
     }
 
@@ -54,6 +86,21 @@ public final class MinerGroup {
         return alive;
     }
 
+    // Números probados en la ronda.
+    public int getChecked() {
+        return checked.get();
+    }
+
+    // Números que tiene el rango de la ronda.
+    public int getTotal() {
+        return total;
+    }
+
+    // Último número que se publicó como probado.
+    public int getLastNumber() {
+        return lastNumber.get();
+    }
+
     // Reparte el rango [desde, hasta] en bloques consecutivos casi iguales: los
     // sobrantes van a los primeros hilos. Devuelve un array de {inicio, fin}.
     public static int[][] split(int from, int to, int threads) {
@@ -70,5 +117,23 @@ public final class MinerGroup {
             start = ranges[i][1] + 1;
         }
         return ranges;
+    }
+
+    // Muestrea el avance cada 200 ms. Comprueba la parada y el final en cada vuelta.
+    private void sampleProgress() {
+        while (true) {
+            try {
+                Thread.sleep(Protocol.PROGRESS_SAMPLE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
+            boolean finished = stop.get() == 0 || checked.get() >= total;
+            events.progress(checked.get(), total, lastNumber.get());
+            if (finished) {
+                return;
+            }
+        }
     }
 }

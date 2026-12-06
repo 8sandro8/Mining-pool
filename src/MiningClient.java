@@ -7,6 +7,22 @@ import java.net.Socket;
 // El hilo principal lee los mensajes del servidor y el equipo de mineros busca.
 public final class MiningClient {
 
+    private final String host;
+    private final int port;
+    private final int operationCount;
+    private final ClientEvents events;
+    private final Object socketLock = new Object();
+    private Socket socket;
+    private boolean stopped;
+    private Thread reader;
+
+    public MiningClient(String host, int port, int operationCount, ClientEvents events) {
+        this.host = host;
+        this.port = port;
+        this.operationCount = operationCount;
+        this.events = events;
+    }
+
     public static void main(String[] args) {
         String host = "localhost";
         int port = Protocol.PORT;
@@ -32,26 +48,59 @@ public final class MiningClient {
             operationCount = requested;
         }
 
+        new MiningClient(host, port, operationCount, null).run();
+    }
+
+    // Se conecta y atiende las líneas del servidor hasta que se cierre la conexión.
+    public void run() {
+        synchronized (socketLock) {
+            reader = Thread.currentThread();
+        }
+        MinerGroup group = null;
+        boolean connected = false;
+        // Motivo de la desconexión: lo rellenan el bucle y los catch.
+        String reason = null;
+
         try {
-            Socket socket = new Socket(host, port);
+            Socket newSocket = new Socket(host, port);
+            boolean closeBeforeStart;
+            synchronized (socketLock) {
+                closeBeforeStart = stopped;
+                if (!closeBeforeStart) {
+                    socket = newSocket;
+                }
+            }
+            if (closeBeforeStart) {
+                // La ventana ha pedido cerrar mientras se conectaba.
+                closeQuietly(newSocket);
+                reason = "Conexión cerrada";
+                return;
+            }
+            connected = true;
+
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             SocketWriter writer = new SocketWriter(socket.getOutputStream());
 
             writer.send(Protocol.CONNECT);
+            if (events != null) {
+                events.clientMessage(Protocol.CONNECT);
+            }
 
             // Operaciones que aporta el cliente (por defecto, ninguna). Se mandan
             // con el mismo generador y el mismo escritor que el resto.
             TramaGenerator generator = new TramaGenerator();
             for (int i = 0; i < operationCount; i++) {
                 String operation = generator.generateOperation();
-                writer.send(Protocol.OPERATION + " " + operation);
+                String message = Protocol.OPERATION + " " + operation;
+                writer.send(message);
+                if (events != null) {
+                    events.clientMessage(message);
+                }
                 System.out.println("Operación enviada: " + operation);
             }
 
             // Ceros que hay que buscar: los que diga el servidor, o 2 si no dice ninguno.
             int zeros = Protocol.DEFAULT_ZEROS;
-
-            MinerGroup group = null;
 
             // Todas las líneas del servidor se atienden aquí. Si la ronda se abre
             // justo después del login, el new_request puede llegar antes que el
@@ -60,10 +109,20 @@ public final class MiningClient {
                 String line = in.readLine();
                 if (line == null) {
                     // El servidor ha cerrado la conexión: el cliente termina.
+                    reason = isStopped() ? "Conexión cerrada"
+                            : "El servidor ha cerrado la conexión";
                     break;
                 }
+                if (events != null) {
+                    events.serverMessage(line);
+                }
 
-                if (line.startsWith(Protocol.NEW_REQUEST + " ")) {
+                if (Protocol.isAck(line)) {
+                    if (events != null) {
+                        events.connected(line);
+                    }
+                    System.out.println("El servidor responde: " + line);
+                } else if (line.startsWith(Protocol.NEW_REQUEST + " ")) {
                     Request request = parseRequest(line);
                     if (request == null || request.from > request.to) {
                         // Petición que no se entiende o rango invertido: se ignora.
@@ -73,16 +132,30 @@ public final class MiningClient {
                     if (group != null) {
                         group.stop();
                         group.joinAll();
+                        group = null;
                     }
                     writer.send(Protocol.ACK);
+                    if (events != null) {
+                        events.clientMessage(Protocol.ACK);
+                        events.requestReceived(request.from, request.to, request.data);
+                        events.progress(0, request.to - request.from + 1, request.from);
+                    }
                     group = new MinerGroup(request.from, request.to, request.data,
-                            zeros, writer, Protocol.MINER_THREADS);
+                            zeros, writer, Protocol.MINER_THREADS, events);
                     group.start();
                 } else if (Protocol.END.equals(line)) {
                     // La ronda ha terminado: el equipo para, el cliente sigue leyendo.
                     if (group != null) {
                         group.stop();
                         group.joinAll();
+                        if (events != null) {
+                            events.progress(group.getChecked(), group.getTotal(),
+                                    group.getLastNumber());
+                        }
+                        group = null;
+                    }
+                    if (events != null) {
+                        events.roundFinished();
                     }
                 } else if (line.startsWith(Protocol.DIFFICULTY)) {
                     // La dificultad solo se usa si el mensaje vale; si no, se ignora
@@ -91,23 +164,95 @@ public final class MiningClient {
                     if (newZeros > 0) {
                         zeros = newZeros;
                         System.out.println("Dificultad del servidor: " + zeros + " ceros");
+                        if (events != null) {
+                            events.difficulty(zeros);
+                        }
                     }
                 } else {
                     System.out.println("El servidor responde: " + line);
                 }
             }
-
-            // El socket se ha cerrado: el equipo para antes de cerrar el socket,
-            // para que ningún hilo escriba en un socket cerrado.
-            if (group != null) {
-                group.stop();
-                group.joinAll();
-            }
-            socket.close();
         } catch (IOException e) {
-            System.out.println("No se ha podido conectar con " + host + ":" + port);
+            if (isStopped()) {
+                reason = "Conexión cerrada";
+            } else {
+                System.out.println("No se ha podido conectar con " + host + ":" + port);
+                if (connected) {
+                    reason = "Se ha perdido la conexión con el servidor";
+                } else {
+                    reason = "No se ha podido conectar con " + host + ":" + port;
+                }
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            reason = "Conexión cerrada";
+        } finally {
+            // Primero se para y se espera al grupo, para que ningún hilo escriba
+            // en un socket ya cerrado. Después se cierra el socket y se avisa de
+            // la desconexión una sola vez, como último evento.
+            if (group != null) {
+                group.stop();
+                try {
+                    group.joinAll();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            closeSocket();
+            if (events != null && reason != null) {
+                events.disconnected(reason);
+            }
+        }
+    }
+
+    // Cierra la conexión y espera al lector, para que no queden hilos vivos.
+    public void stop() {
+        Thread current;
+        synchronized (socketLock) {
+            stopped = true;
+            current = reader;
+            if (socket != null) {
+                try {
+                    socket.close();
+                } catch (IOException e) {
+                    // El socket ya estaba cerrado: no hay nada que hacer.
+                }
+            }
+        }
+        if (current != null && current != Thread.currentThread()) {
+            try {
+                current.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    // Dice si la ventana ha pedido cerrar la conexión.
+    private boolean isStopped() {
+        synchronized (socketLock) {
+            return stopped;
+        }
+    }
+
+    private void closeSocket() {
+        synchronized (socketLock) {
+            if (socket != null) {
+                try {
+                    socket.close();
+                } catch (IOException e) {
+                    // El socket ya estaba cerrado: no hay nada que hacer.
+                }
+                socket = null;
+            }
+        }
+    }
+
+    private static void closeQuietly(Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException e) {
+            // El socket ya estaba cerrado: no hay nada que hacer.
         }
     }
 
