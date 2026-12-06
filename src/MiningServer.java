@@ -65,7 +65,7 @@ public final class MiningServer {
             port = parsePort(args[0]);
         }
         if (args.length > 1) {
-            seconds = Long.parseLong(args[1]);
+            seconds = parseSeconds(args[1]);
         }
         if (args.length > 2) {
             int requested = -1;
@@ -105,6 +105,21 @@ public final class MiningServer {
             System.exit(1);
         }
         return port;
+    }
+
+    // Lee los segundos entre rondas y comprueba que son 1 o más.
+    private static long parseSeconds(String value) {
+        long seconds = -1;
+        try {
+            seconds = Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            // No es un número: se queda en -1.
+        }
+        if (seconds < 1) {
+            System.out.println("Los segundos entre rondas tienen que ser un número de 1 o más");
+            System.exit(1);
+        }
+        return seconds;
     }
 
     // Puerto donde está escuchando el servidor.
