@@ -6,7 +6,7 @@ import java.util.Random;
 public final class TramaGenerator {
 
     // Carteras del pool, del tipo "a1", "b2" del enunciado.
-    private static final List<String> WALLETS = List.of("a1", "a2", "b1", "b2", "c1", "c2");
+    private static final List<String> WALLETS = List.of("a1", "a2", "a3", "b1", "b2", "b3", "c1", "c2", "c3");
 
     // Cantidad máxima de una operación.
     private static final int MAX_AMOUNT = 100;
