@@ -46,6 +46,12 @@ public final class Protocol {
     // Cuántos hilos mineros buscan en paralelo en cada ronda.
     public static final int MINER_THREADS = 4;
 
+    // Cada cuántos números se publica el avance de la búsqueda.
+    public static final int PROGRESS_EVERY = 100;
+
+    // Tiempo entre muestras del avance.
+    public static final int PROGRESS_SAMPLE_MS = 200;
+
     // Operaciones de la trama que genera el servidor en cada ronda.
     public static final int TRAMA_OPERATIONS = 10;
 
@@ -59,5 +65,10 @@ public final class Protocol {
     // Monta la respuesta de conexión con el número de clientes que han hecho login.
     public static String ack(int total) {
         return ACK_PREFIX + total + ACK_SUFFIX;
+    }
+
+    // Indica si una línea es el ack del login.
+    public static boolean isAck(String line) {
+        return line.startsWith(ACK_PREFIX);
     }
 }
