@@ -32,7 +32,7 @@ public final class MiningClient {
             host = args[0];
         }
         if (args.length > 1) {
-            port = Integer.parseInt(args[1]);
+            port = parsePort(args[1]);
         }
         if (args.length > 2) {
             int requested = -1;
@@ -49,6 +49,21 @@ public final class MiningClient {
         }
 
         new MiningClient(host, port, operationCount, null).run();
+    }
+
+    // Lee el puerto y comprueba que está entre 1 y 65535.
+    private static int parsePort(String value) {
+        int port = -1;
+        try {
+            port = Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            // No es un número: se queda en -1.
+        }
+        if (port < 1 || port > 65535) {
+            System.out.println("El puerto tiene que ser un número entre 1 y 65535");
+            System.exit(1);
+        }
+        return port;
     }
 
     // Se conecta y atiende las líneas del servidor hasta que se cierre la conexión.

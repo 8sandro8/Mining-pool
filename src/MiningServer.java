@@ -62,10 +62,10 @@ public final class MiningServer {
         long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
         int zeros = Protocol.DEFAULT_ZEROS;
         if (args.length > 0) {
-            port = Integer.parseInt(args[0]);
+            port = parsePort(args[0]);
         }
         if (args.length > 1) {
-            seconds = Long.parseLong(args[1]);
+            seconds = parseSeconds(args[1]);
         }
         if (args.length > 2) {
             int requested = -1;
@@ -90,6 +90,36 @@ public final class MiningServer {
         } catch (IOException e) {
             System.out.println("No se ha podido abrir el puerto " + port);
         }
+    }
+
+    // Lee el puerto y comprueba que está entre 1 y 65535.
+    private static int parsePort(String value) {
+        int port = -1;
+        try {
+            port = Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            // No es un número: se queda en -1.
+        }
+        if (port < 1 || port > 65535) {
+            System.out.println("El puerto tiene que ser un número entre 1 y 65535");
+            System.exit(1);
+        }
+        return port;
+    }
+
+    // Lee los segundos entre rondas y comprueba que son 1 o más.
+    private static long parseSeconds(String value) {
+        long seconds = -1;
+        try {
+            seconds = Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            // No es un número: se queda en -1.
+        }
+        if (seconds < 1) {
+            System.out.println("Los segundos entre rondas tienen que ser un número de 1 o más");
+            System.exit(1);
+        }
+        return seconds;
     }
 
     // Puerto donde está escuchando el servidor.
