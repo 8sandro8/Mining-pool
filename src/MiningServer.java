@@ -56,7 +56,7 @@ public final class MiningServer {
 
     // Arranca el servidor y se queda esperando.
     // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos,
-    // args[2] = ceros que hay que buscar (de 1 a 8, por defecto 2).
+    // args[2] = ceros que hay que buscar (de Protocol.MIN_ZEROS a Protocol.MAX_ZEROS, por defecto 2).
     public static void main(String[] args) {
         int port = Protocol.PORT;
         long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
