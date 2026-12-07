@@ -24,14 +24,6 @@ public final class MiningServer {
     private Round round;
     private int nextNumber = 1;
 
-    public MiningServer() throws IOException {
-        this(Protocol.PORT);
-    }
-
-    public MiningServer(int port) throws IOException {
-        this(port, Protocol.ROUND_INTERVAL_MS);
-    }
-
     public MiningServer(int port, long roundIntervalMs) throws IOException {
         this(port, roundIntervalMs, Protocol.DEFAULT_ZEROS);
     }

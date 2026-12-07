@@ -113,13 +113,6 @@ public final class Round {
         }
     }
 
-    // Cuántos clientes siguen buscando en esta ronda.
-    public int pendingCount() {
-        synchronized (lock) {
-            return pending.size();
-        }
-    }
-
     // Avisa a todos de que la ronda ha terminado. Se manda fuera del candado.
     private void sendEnd() {
         List<ClientHandler> clients;
