@@ -77,17 +77,7 @@ public final class MiningClient {
         String reason = null;
 
         try {
-            Socket newSocket = new Socket(host, port);
-            boolean closeBeforeStart;
-            synchronized (socketLock) {
-                closeBeforeStart = stopped;
-                if (!closeBeforeStart) {
-                    socket = newSocket;
-                }
-            }
-            if (closeBeforeStart) {
-                // La ventana ha pedido cerrar mientras se conectaba.
-                closeQuietly(newSocket);
+            if (!connect()) {
                 reason = "Conexión cerrada";
                 return;
             }
@@ -96,23 +86,8 @@ public final class MiningClient {
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             SocketWriter writer = new SocketWriter(socket.getOutputStream());
 
-            writer.send(Protocol.CONNECT);
-            if (events != null) {
-                events.clientMessage(Protocol.CONNECT);
-            }
-
-            // Operaciones que aporta el cliente (por defecto, ninguna). Se mandan
-            // con el mismo generador y el mismo escritor que el resto.
-            TramaGenerator generator = new TramaGenerator();
-            for (int i = 0; i < operationCount; i++) {
-                String operation = generator.generateOperation();
-                String message = Protocol.OPERATION + " " + operation;
-                writer.send(message);
-                if (events != null) {
-                    events.clientMessage(message);
-                }
-                System.out.println("Operación enviada: " + operation);
-            }
+            sendConnect(writer);
+            sendOperations(writer);
 
             // Ceros que hay que buscar: los que diga el servidor, o 2 si no dice ninguno.
             int zeros = Protocol.DEFAULT_ZEROS;
@@ -214,6 +189,46 @@ public final class MiningClient {
             if (events != null && reason != null) {
                 events.disconnected(reason);
             }
+        }
+    }
+
+    // Abre el socket y lo publica bajo el candado; false si la ventana pidió cerrar.
+    private boolean connect() throws IOException {
+        Socket newSocket = new Socket(host, port);
+        boolean closeBeforeStart;
+        synchronized (socketLock) {
+            closeBeforeStart = stopped;
+            if (!closeBeforeStart) {
+                socket = newSocket;
+            }
+        }
+        if (closeBeforeStart) {
+            // La ventana ha pedido cerrar mientras se conectaba.
+            closeQuietly(newSocket);
+            return false;
+        }
+        return true;
+    }
+
+    // Manda el connect y avisa a los eventos.
+    private void sendConnect(SocketWriter writer) {
+        writer.send(Protocol.CONNECT);
+        if (events != null) {
+            events.clientMessage(Protocol.CONNECT);
+        }
+    }
+
+    // Manda las operaciones que aporta el cliente.
+    private void sendOperations(SocketWriter writer) {
+        TramaGenerator generator = new TramaGenerator();
+        for (int i = 0; i < operationCount; i++) {
+            String operation = generator.generateOperation();
+            String message = Protocol.OPERATION + " " + operation;
+            writer.send(message);
+            if (events != null) {
+                events.clientMessage(message);
+            }
+            System.out.println("Operación enviada: " + operation);
         }
     }
 
