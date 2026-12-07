@@ -71,7 +71,7 @@ public final class MiningClient {
         synchronized (socketLock) {
             reader = Thread.currentThread();
         }
-        MinerGroup group = null;
+        MinerGroup[] group = new MinerGroup[1];
         boolean connected = false;
         // Motivo de la desconexión: lo rellenan el bucle y los catch.
         String reason = null;
@@ -106,56 +106,13 @@ public final class MiningClient {
                 }
 
                 if (Protocol.isAck(line)) {
-                    if (events != null) {
-                        events.connected(line);
-                    }
-                    System.out.println("El servidor responde: " + line);
+                    handleAck(line);
                 } else if (line.startsWith(Protocol.NEW_REQUEST + " ")) {
-                    Request request = parseRequest(line);
-                    if (request == null || request.from > request.to) {
-                        // Petición que no se entiende o rango invertido: se ignora.
-                        continue;
-                    }
-                    // Parar el equipo anterior y esperar a todos antes del ack.
-                    if (group != null) {
-                        group.stop();
-                        group.joinAll();
-                        group = null;
-                    }
-                    writer.send(Protocol.ACK);
-                    if (events != null) {
-                        events.clientMessage(Protocol.ACK);
-                        events.requestReceived(request.from, request.to, request.data);
-                        events.progress(0, request.to - request.from + 1, request.from);
-                    }
-                    group = new MinerGroup(request.from, request.to, request.data,
-                            zeros, writer, Protocol.MINER_THREADS, events);
-                    group.start();
+                    handleRequest(line, group, zeros, writer);
                 } else if (Protocol.END.equals(line)) {
-                    // La ronda ha terminado: el equipo para, el cliente sigue leyendo.
-                    if (group != null) {
-                        group.stop();
-                        group.joinAll();
-                        if (events != null) {
-                            events.progress(group.getChecked(), group.getTotal(),
-                                    group.getLastNumber());
-                        }
-                        group = null;
-                    }
-                    if (events != null) {
-                        events.roundFinished();
-                    }
+                    handleEnd(group);
                 } else if (line.startsWith(Protocol.DIFFICULTY)) {
-                    // La dificultad solo se usa si el mensaje vale; si no, se ignora
-                    // en silencio y el cliente sigue con la que tenía.
-                    int newZeros = readZeros(line);
-                    if (newZeros > 0) {
-                        zeros = newZeros;
-                        System.out.println("Dificultad del servidor: " + zeros + " ceros");
-                        if (events != null) {
-                            events.difficulty(zeros);
-                        }
-                    }
+                    zeros = handleDifficulty(line, zeros);
                 } else {
                     System.out.println("El servidor responde: " + line);
                 }
@@ -177,10 +134,10 @@ public final class MiningClient {
         } finally {
             // Primero se para el grupo de mineros; luego se cierra el socket y se avisa
             // una sola vez, para que no lleguen eventos después de Desconectado.
-            if (group != null) {
-                group.stop();
+            if (group[0] != null) {
+                group[0].stop();
                 try {
-                    group.joinAll();
+                    group[0].joinAll();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -230,6 +187,67 @@ public final class MiningClient {
             }
             System.out.println("Operación enviada: " + operation);
         }
+    }
+
+    // Trata el ack del login.
+    private void handleAck(String line) {
+        if (events != null) {
+            events.connected(line);
+        }
+        System.out.println("El servidor responde: " + line);
+    }
+
+    // Trata un new_request: para el grupo anterior y arranca el nuevo.
+    private void handleRequest(String line, MinerGroup[] group, int zeros,
+            SocketWriter writer) throws InterruptedException {
+        Request request = parseRequest(line);
+        if (request == null || request.from > request.to) {
+            // Petición que no se entiende o rango invertido: se ignora.
+            return;
+        }
+        if (group[0] != null) {
+            group[0].stop();
+            group[0].joinAll();
+            group[0] = null;
+        }
+        writer.send(Protocol.ACK);
+        if (events != null) {
+            events.clientMessage(Protocol.ACK);
+            events.requestReceived(request.from, request.to, request.data);
+            events.progress(0, request.to - request.from + 1, request.from);
+        }
+        group[0] = new MinerGroup(request.from, request.to, request.data,
+                zeros, writer, Protocol.MINER_THREADS, events);
+        group[0].start();
+    }
+
+    // Trata el end: para el grupo y avisa del final de ronda.
+    private void handleEnd(MinerGroup[] group) throws InterruptedException {
+        if (group[0] != null) {
+            group[0].stop();
+            group[0].joinAll();
+            if (events != null) {
+                events.progress(group[0].getChecked(), group[0].getTotal(),
+                        group[0].getLastNumber());
+            }
+            group[0] = null;
+        }
+        if (events != null) {
+            events.roundFinished();
+        }
+    }
+
+    // Lee y aplica la dificultad; si no vale, se queda como estaba.
+    private int handleDifficulty(String line, int zeros) {
+        int newZeros = readZeros(line);
+        if (newZeros > 0) {
+            zeros = newZeros;
+            System.out.println("Dificultad del servidor: " + zeros + " ceros");
+            if (events != null) {
+                events.difficulty(zeros);
+            }
+        }
+        return zeros;
     }
 
     // Cierra la conexión y espera al lector, para que no queden hilos vivos.
