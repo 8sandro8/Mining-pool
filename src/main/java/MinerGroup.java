@@ -70,11 +70,6 @@ public final class MinerGroup {
         }
     }
 
-    // Cuántos hilos tiene el grupo.
-    public int size() {
-        return miners.size();
-    }
-
     // Cuántos hilos del grupo siguen vivos.
     public int aliveCount() {
         int alive = 0;
