@@ -1,12 +1,3 @@
-# Gitignore del proyecto Mining pool (PSP)
-# Ficheros que no se entregan o que genera la compilación.
-
-# Compilación
-out/
+# Ficheros que genera la compilación con Maven
 target/
 *.class
-
-# Ficheros de trabajo
-
-# Syncthing
-.syncthing.*
