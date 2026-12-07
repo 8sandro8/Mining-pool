@@ -9,9 +9,8 @@ public final class ClientList {
 
     private final List<ClientHandler> clients = new ArrayList<>();
 
-    // Añade el cliente si no estaba y devuelve el total de clientes que han hecho login.
-    // El total se lee con el candado cogido: por eso dos logins a la vez nunca
-    // obtienen el mismo número.
+    // Añade el cliente si no está y devuelve el total con el candado: dos logins
+    // a la vez no obtienen el mismo número.
     public int add(ClientHandler client) {
         synchronized (lock) {
             if (!clients.contains(client)) {

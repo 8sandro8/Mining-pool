@@ -117,9 +117,7 @@ public final class MiningClient {
             // Ceros que hay que buscar: los que diga el servidor, o 2 si no dice ninguno.
             int zeros = Protocol.DEFAULT_ZEROS;
 
-            // Todas las líneas del servidor se atienden aquí. Si la ronda se abre
-            // justo después del login, el new_request puede llegar antes que el
-            // ack: las dos cosas se tratan igual y no se pierde ninguna.
+            // Se atienden todas las líneas; el new_request puede llegar antes que el ack.
             while (true) {
                 String line = in.readLine();
                 if (line == null) {
@@ -202,9 +200,8 @@ public final class MiningClient {
             Thread.currentThread().interrupt();
             reason = "Conexión cerrada";
         } finally {
-            // Primero se para y se espera al grupo, para que ningún hilo escriba
-            // en un socket ya cerrado. Después se cierra el socket y se avisa de
-            // la desconexión una sola vez, como último evento.
+            // Primero se para el grupo de mineros; luego se cierra el socket y se avisa
+            // una sola vez, para que no lleguen eventos después de Desconectado.
             if (group != null) {
                 group.stop();
                 try {
