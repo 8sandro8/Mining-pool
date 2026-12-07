@@ -71,6 +71,7 @@ public final class MiningClient {
         synchronized (socketLock) {
             reader = Thread.currentThread();
         }
+        // Hueco de un elemento: así los métodos pueden cambiar el grupo y el finally lo ve.
         MinerGroup[] group = new MinerGroup[1];
         boolean connected = false;
         String reason = null;
@@ -100,6 +101,7 @@ public final class MiningClient {
     private String readLoop(BufferedReader in, SocketWriter writer, MinerGroup[] group)
             throws IOException, InterruptedException {
         int zeros = Protocol.DEFAULT_ZEROS;
+        // Se atienden todas las líneas; el new_request puede llegar antes que el ack.
         while (true) {
             String line = in.readLine();
             if (line == null) {
@@ -135,7 +137,8 @@ public final class MiningClient {
         return "No se ha podido conectar con " + host + ":" + port;
     }
 
-    // Para el grupo, cierra el socket y avisa una sola vez, en este orden.
+    // Primero se para el grupo de mineros; luego se cierra el socket y se avisa
+    // una sola vez, para que no lleguen eventos después de Desconectado.
     private void finish(MinerGroup group, String reason) {
         if (group != null) {
             group.stop();
@@ -207,6 +210,7 @@ public final class MiningClient {
             // Petición que no se entiende o rango invertido: se ignora.
             return;
         }
+        // Se para el grupo anterior y se espera a que acabe antes del ack.
         if (group[0] != null) {
             group[0].stop();
             group[0].joinAll();
