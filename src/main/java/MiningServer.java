@@ -67,7 +67,7 @@ public final class MiningServer {
             if (requested < Protocol.MIN_ZEROS || requested > Protocol.MAX_ZEROS) {
                 System.out.println("La dificultad tiene que ser un número de "
                         + Protocol.MIN_ZEROS + " a " + Protocol.MAX_ZEROS);
-                return;
+                System.exit(1);
             }
             zeros = requested;
         }
