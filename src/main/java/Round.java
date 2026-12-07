@@ -24,9 +24,7 @@ public final class Round {
         this.zeros = zeros;
     }
 
-    // Números que busca cada cliente en la ronda. El hash es hexadecimal, así que
-    // cada cero extra divide entre 16: con 3 o más ceros el rango tiene que crecer
-    // por 16 para que la ronda se siga resolviendo con la misma probabilidad.
+    // El hash es hexadecimal: cada cero más divide entre 16, así que el rango crece por 16.
     static int rangeSize(int zeros) {
         int size = Protocol.BASE_RANGE_SIZE;
         for (int i = 2; i < zeros; i++) {
@@ -110,13 +108,6 @@ public final class Round {
         // El mensaje va fuera del candado.
         if (noSolution) {
             System.out.println("Ronda sin solución: ya no queda nadie buscando");
-        }
-    }
-
-    // Cuántos clientes siguen buscando en esta ronda.
-    public int pendingCount() {
-        synchronized (lock) {
-            return pending.size();
         }
     }
 

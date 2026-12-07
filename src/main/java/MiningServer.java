@@ -24,14 +24,6 @@ public final class MiningServer {
     private Round round;
     private int nextNumber = 1;
 
-    public MiningServer() throws IOException {
-        this(Protocol.PORT);
-    }
-
-    public MiningServer(int port) throws IOException {
-        this(port, Protocol.ROUND_INTERVAL_MS);
-    }
-
     public MiningServer(int port, long roundIntervalMs) throws IOException {
         this(port, roundIntervalMs, Protocol.DEFAULT_ZEROS);
     }
@@ -54,9 +46,7 @@ public final class MiningServer {
         });
     }
 
-    // Arranca el servidor y se queda esperando.
-    // args[0] = puerto (por defecto 3305), args[1] = intervalo entre rondas en segundos,
-    // args[2] = ceros que hay que buscar (de Protocol.MIN_ZEROS a Protocol.MAX_ZEROS, por defecto 2).
+    // main: args[0] puerto, args[1] segundos entre rondas, args[2] ceros; todos opcionales.
     public static void main(String[] args) {
         int port = Protocol.PORT;
         long seconds = Protocol.ROUND_INTERVAL_MS / 1000;
@@ -185,9 +175,7 @@ public final class MiningServer {
         }
     }
 
-    // El cliente manda una operación. Si completa una tanda, avisa al hilo de
-    // las rondas para que abra la ronda. El aviso solo despierta al hilo: la
-    // tanda se guarda en el depósito.
+    // Si la operación completa una tanda, se avisa al hilo de las rondas.
     public void onOperation(String op) {
         String batch = pool.add(op);
         if (batch != null && roundThread.isAlive()) {

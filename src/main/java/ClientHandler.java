@@ -96,9 +96,7 @@ public final class ClientHandler implements Runnable {
         }
     }
 
-    // Escribe una línea en el socket del cliente.
-    // El candado de escritura solo evita que dos hilos mezclen líneas en este
-    // socket: nunca se coge junto a otro candado.
+    // Escribe una línea en el socket. El candado solo evita que dos hilos mezclen líneas.
     public void send(String message) {
         synchronized (writeLock) {
             out.println(message);
