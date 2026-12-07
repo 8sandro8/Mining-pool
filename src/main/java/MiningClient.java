@@ -43,7 +43,7 @@ public final class MiningClient {
             }
             if (requested < 0) {
                 System.out.println("El número de operaciones tiene que ser un número de 0 o más");
-                return;
+                System.exit(1);
             }
             operationCount = requested;
         }
