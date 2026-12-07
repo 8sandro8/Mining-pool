@@ -70,17 +70,6 @@ public final class MinerGroup {
         }
     }
 
-    // Cuántos hilos del grupo siguen vivos.
-    public int aliveCount() {
-        int alive = 0;
-        for (Miner miner : miners) {
-            if (miner.isAlive()) {
-                alive++;
-            }
-        }
-        return alive;
-    }
-
     // Números probados en la ronda.
     public int getChecked() {
         return checked.get();

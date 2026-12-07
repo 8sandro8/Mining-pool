@@ -41,11 +41,6 @@ public final class Miner implements Runnable {
         thread.join();
     }
 
-    // Si el hilo del minero sigue vivo.
-    public boolean isAlive() {
-        return thread.isAlive();
-    }
-
     @Override
     public void run() {
         // Números probados desde la última publicación del avance.
