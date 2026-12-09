@@ -43,3 +43,13 @@ operaciones (0).
 Los tres argumentos son opcionales: host (localhost), puerto (3305) y número de
 operaciones (0). Si no se pasa `-Djavafx.args`, la ventana usa
 `localhost 3305 0`. Arranca primero el servidor y pulsa **Conectar**.
+
+## Arrancar la ventana del servidor
+
+```bash
+./mvnw javafx:run@server-window -Djavafx.args="3305 300 2"
+```
+
+Los tres argumentos son opcionales: puerto (3305), segundos entre rondas (300)
+y ceros de dificultad (2). `./mvnw javafx:run` sigue abriendo la ventana del
+cliente.
