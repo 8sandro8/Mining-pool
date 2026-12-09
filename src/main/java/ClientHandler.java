@@ -15,16 +15,23 @@ public final class ClientHandler implements Runnable {
     private final ClientList clients;
     private final MiningServer server;
     private final int number;
+    private final ServerEvents events;
     private final Thread thread;
     private final AtomicInteger ready = new AtomicInteger(0);
     private boolean loggedIn;
 
     public ClientHandler(Socket socket, ClientList clients, MiningServer server, int number)
             throws IOException {
+        this(socket, clients, server, number, null);
+    }
+
+    public ClientHandler(Socket socket, ClientList clients, MiningServer server, int number,
+            ServerEvents events) throws IOException {
         this.socket = socket;
         this.clients = clients;
         this.server = server;
         this.number = number;
+        this.events = events;
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         this.out = new PrintWriter(socket.getOutputStream(), true);
         this.thread = new Thread(this);
@@ -56,11 +63,15 @@ public final class ClientHandler implements Runnable {
             while ((line = in.readLine()) != null) {
                 if (Protocol.CONNECT.equals(line)) {
                     // El login mete al cliente en la lista y devuelve el total.
+                    boolean wasLoggedIn = loggedIn;
                     int total = clients.add(this);
                     send(Protocol.ack(total));
                     // Ahora se le dice cuántos ceros hay que buscar. A partir de
                     // aquí el cliente ya puede recibir una petición de minado.
                     send(Protocol.DIFFICULTY + " " + server.getDifficulty());
+                    if (events != null && !wasLoggedIn) {
+                        events.clientConnected(number);
+                    }
                     ready.set(1);
                     loggedIn = true;
                     System.out.println("Cliente " + number + " conectado. Clientes: " + total);
@@ -90,6 +101,9 @@ public final class ClientHandler implements Runnable {
             // El cliente sale de la lista una sola vez, aquí.
             if (clients.remove(this)) {
                 System.out.println("Cliente " + number + " desconectado. Clientes: " + clients.size());
+                if (events != null) {
+                    events.clientDisconnected(number);
+                }
             }
             server.onClientFinished(this);
             closeSocket();

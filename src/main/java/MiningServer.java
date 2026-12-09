@@ -19,19 +19,26 @@ public final class MiningServer {
     private final Object roundLock = new Object();
     private final long roundIntervalMs;
     private final int difficulty;
+    private final ServerEvents events;
     private final Thread acceptThread;
     private final Thread roundThread;
     private Round round;
     private int nextNumber = 1;
 
     public MiningServer(int port, long roundIntervalMs) throws IOException {
-        this(port, roundIntervalMs, Protocol.DEFAULT_ZEROS);
+        this(port, roundIntervalMs, Protocol.DEFAULT_ZEROS, null);
     }
 
     public MiningServer(int port, long roundIntervalMs, int zeros) throws IOException {
+        this(port, roundIntervalMs, zeros, null);
+    }
+
+    public MiningServer(int port, long roundIntervalMs, int zeros, ServerEvents events)
+            throws IOException {
         this.serverSocket = new ServerSocket(port);
         this.roundIntervalMs = roundIntervalMs;
         this.difficulty = zeros;
+        this.events = events;
         this.acceptThread = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -132,6 +139,11 @@ public final class MiningServer {
     public void start() {
         roundThread.start();
         acceptThread.start();
+    }
+
+    // Dice si los dos hilos del servidor siguen vivos. No coge ningún candado.
+    public boolean isAlive() {
+        return acceptThread.isAlive() && roundThread.isAlive();
     }
 
     // Para el servidor y cierra los sockets de los clientes.
@@ -267,7 +279,7 @@ public final class MiningServer {
     // Abre una ronda con la trama dada. Solo hay una activa: la nueva sustituye
     // a la anterior.
     private void startRound(String data, List<ClientHandler> ready) {
-        Round newRound = new Round(data, difficulty);
+        Round newRound = new Round(data, difficulty, events);
         synchronized (roundLock) {
             round = newRound;
         }
@@ -295,7 +307,7 @@ public final class MiningServer {
         while (running.get() == 1) {
             try {
                 Socket socket = serverSocket.accept();
-                ClientHandler handler = new ClientHandler(socket, clients, this, nextNumber);
+                ClientHandler handler = new ClientHandler(socket, clients, this, nextNumber, events);
                 nextNumber++;
                 synchronized (handlersLock) {
                     handlers.add(handler);
