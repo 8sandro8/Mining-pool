@@ -112,7 +112,8 @@ public final class MiningServer {
         } catch (NumberFormatException e) {
             // No es un número: se queda en -1.
         }
-        if (seconds < 1) {
+        // El intervalo se multiplica por 1000: este límite evita que desborde.
+        if (seconds < 1 || seconds > Long.MAX_VALUE / 1000) {
             System.out.println("Los segundos entre rondas tienen que ser un número de 1 o más");
             System.exit(1);
         }
