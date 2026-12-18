@@ -72,15 +72,8 @@ public class ServerWindowController implements ServerEvents {
             return;
         }
 
-        connected.clear();
-        refreshClients();
-        packetsArea.clear();
-        solutionsArea.clear();
-
-        try {
-            server = new MiningServer(port, seconds * 1000L, zeros, this);
-        } catch (IOException e) {
-            statusLabel.setText("No se ha podido abrir el puerto " + port);
+        clearZones();
+        if (!openServer(port, seconds, zeros)) {
             return;
         }
 
@@ -89,9 +82,31 @@ public class ServerWindowController implements ServerEvents {
         startButton.setText("Parar");
         statusLabel.setText("Arrancando en el puerto " + port + "...");
 
-        final MiningServer runningServer = server;
-        final int runningPort = port;
-        final int runningZeros = zeros;
+        startServerThread(server, port, zeros);
+    }
+
+    // Vacía las tres zonas y el contador antes de arrancar.
+    private void clearZones() {
+        connected.clear();
+        refreshClients();
+        packetsArea.clear();
+        solutionsArea.clear();
+    }
+
+    // Crea el servidor; si el puerto está ocupado, avisa y devuelve false.
+    private boolean openServer(int port, long seconds, int zeros) {
+        try {
+            server = new MiningServer(port, seconds * 1000L, zeros, this);
+        } catch (IOException e) {
+            statusLabel.setText("No se ha podido abrir el puerto " + port);
+            return false;
+        }
+        return true;
+    }
+
+    // Arranca el servidor en un hilo daemon y recupera los controles al terminar.
+    private void startServerThread(final MiningServer runningServer, final int runningPort,
+            final int runningZeros) {
         Thread thread = new Thread(new Runnable() {
             @Override
             public void run() {
