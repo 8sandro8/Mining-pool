@@ -1,7 +1,17 @@
-# Mining pool
+# Mining pool (AA1 de PSP)
 
-Práctica de PSP: un servidor reparte rangos de números y varios clientes buscan
-el número que hace que el hash de una trama empiece por ceros.
+Práctica de PSP: un servidor reparte rangos de números entre varios clientes y
+cada cliente busca el número que hace que el hash MD5 de una trama empiece por
+ceros.
+
+El proyecto tiene estas partes:
+
+- `MiningServer`: el servidor. Abre el puerto, abre una ronda cada intervalo,
+  reparte los rangos y valida las soluciones.
+- `MiningClient`: el cliente de consola. Se conecta, mina y manda la solución.
+- La ventana del cliente: se conecta al servidor y muestra el progreso.
+- La ventana del servidor: arranca y para el servidor y muestra las conexiones,
+  los paquetes que va a mandar y las soluciones encontradas.
 
 ## Requisitos
 
@@ -53,3 +63,12 @@ operaciones (0). Si no se pasa `-Djavafx.args`, la ventana usa
 Los tres argumentos son opcionales: puerto (3305), segundos entre rondas (300)
 y ceros de dificultad (2). `./mvnw javafx:run` sigue abriendo la ventana del
 cliente.
+
+## Cómo se usa
+
+1. Compila el proyecto.
+2. Arranca el servidor, en consola o con su ventana.
+3. Arranca uno o varios clientes, en consola o con su ventana, en el mismo
+   puerto.
+4. El servidor manda una trama y un rango a cada cliente; cuando un cliente
+   encuentra una solución válida, el servidor cierra la ronda y avisa a todos.
