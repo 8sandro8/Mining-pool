@@ -16,6 +16,9 @@ public class ServerWindow extends Application {
         controller.setArguments(getParameters().getRaw());
         stage.setTitle("Servidor del pool");
         stage.setScene(scene);
+        // Tamaño mínimo para que no se corten los textos al redimensionar.
+        stage.setMinWidth(600);
+        stage.setMinHeight(400);
         stage.show();
     }
 
